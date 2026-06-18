@@ -1,0 +1,10 @@
+id,creationDate,updateDate,uuid,name,author_id,archiveDate,publishDate,workspace_owner,status,description
+1,2023-02-27 23:55:05.794231,2023-02-28 00:02:19.235337,79914f33-0ef2-43a1-b5b0-e1fc70d5173c,IT field,3921,2023-02-28 00:02:19.235350,2023-02-28 00:01:59.717500,,archived,Collections related to I.T
+2,2023-02-27 23:56:47.486462,2023-03-30 13:04:12.911350,b26fadfe-5ceb-4da0-b42f-0b2786cf84c0,Miscellaneous,3921,,2023-02-28 00:02:36.353185,,published,Miscellaneous RSDs
+3,2023-02-28 00:00:31.111343,2023-02-28 00:00:31.120785,60495ba4-c529-4327-8a04-9d282ec2c2c0,Marketing,3921,,,,draft,Marketing stuff
+4,2023-02-28 00:03:27.027403,2023-03-30 13:03:47.376743,42d882da-aec3-4e0d-9582-c8559912a9c6,IT Network,3921,,2023-03-30 13:00:49.220887,,published,Computer Networking in IT
+5,2023-02-28 15:47:00.732413,2023-02-28 15:47:00.736826,f4e45435-99ef-4432-ad4d-bd7494ca0c83,Nursing RSDs,3922,,,,draft,A few skills for nursing
+6,2023-02-28 15:50:15.514542,2023-02-28 16:03:30.318455,fb14bd66-e1b0-40d8-b6b5-377c920b1d35,Software Development,3922,,2023-02-28 16:03:30.321816,,published,Skills for software development
+7,2023-02-28 16:00:37.882676,2023-03-30 13:00:50.013702,187db436-d3e7-43c7-980c-83e143f3df7f,Management,3921,,2023-03-30 13:00:50.013739,,published,Management skills
+8,2023-03-30 13:11:35.576105,2023-03-30 13:11:35.580698,8ab67640-26f0-4d13-a371-569b780737a2,My Workspace,3921,,,john.kallies@wgu.edu,workspace,
+9,2023-03-30 13:15:00.088611,2023-03-30 13:15:00.092801,ce1ccd5d-2ba8-496d-bdb6-87a278752a15,"Bailiffs, Correctional Officers, and Jailers",1,,,,draft,

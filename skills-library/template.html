@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WGU Skills Library Browser</title>
+<style>
+  :root{
+    --bg:#0e1217; --panel:#161c24; --panel2:#1b232d; --border:#2a3340;
+    --text:#e6edf3; --muted:#8b98a5; --faint:#5d6b7a;
+    --accent:#5b9dff; --accent-dim:#1e3a5f;
+    --green:#3fb950; --amber:#d29922; --gray:#6e7681; --purple:#a371f7; --teal:#2dd4bf;
+    --radius:10px; --shadow:0 6px 24px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    display:flex; flex-direction:column; height:100vh; overflow:hidden;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2c3744;border-radius:6px}
+  ::-webkit-scrollbar-thumb:hover{background:#3a4756}
+
+  header{
+    flex:0 0 auto; background:linear-gradient(180deg,#19222d,#141a22);
+    border-bottom:1px solid var(--border); padding:12px 18px;
+    display:flex; align-items:center; gap:18px; flex-wrap:wrap;
+  }
+  .brand{display:flex; flex-direction:column; gap:1px; min-width:200px}
+  .brand h1{font-size:16px; margin:0; letter-spacing:.2px}
+  .brand .sub{font-size:11.5px; color:var(--muted)}
+  .stats{display:flex; gap:14px; margin-left:auto; flex-wrap:wrap}
+  .stat{text-align:center; min-width:58px}
+  .stat b{display:block; font-size:18px; color:var(--accent); line-height:1.1}
+  .stat span{font-size:10.5px; color:var(--muted); text-transform:uppercase; letter-spacing:.5px}
+
+  .toolbar{
+    flex:0 0 auto; display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--border);
+  }
+  .search{position:relative; flex:1; min-width:220px; max-width:520px}
+  .search input{
+    width:100%; padding:9px 32px 9px 34px; border-radius:8px; border:1px solid var(--border);
+    background:var(--bg); color:var(--text); font-size:14px; outline:none;
+  }
+  .search input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(91,157,255,.15)}
+  .search .ico{position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--muted)}
+  .search .clr{position:absolute; right:8px; top:50%; transform:translateY(-50%); cursor:pointer;
+    color:var(--muted); border:none; background:none; font-size:16px; display:none}
+  .tabs{display:flex; gap:4px; background:var(--bg); padding:3px; border-radius:8px; border:1px solid var(--border)}
+  .tab{
+    padding:6px 14px; border-radius:6px; cursor:pointer; color:var(--muted);
+    font-size:13px; font-weight:500; border:none; background:none; white-space:nowrap;
+  }
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--accent); color:#06101e}
+
+  main{flex:1; display:flex; min-height:0}
+  #sidebar{
+    flex:0 0 380px; max-width:55vw; border-right:1px solid var(--border);
+    overflow:auto; background:var(--panel); padding:8px 6px 40px;
+  }
+  #detail{flex:1; overflow:auto; padding:26px 32px 60px}
+
+  /* tree */
+  .node{user-select:none}
+  .row{
+    display:flex; align-items:center; gap:6px; padding:5px 8px; border-radius:6px;
+    cursor:pointer; position:relative;
+  }
+  .row:hover{background:var(--panel2)}
+  .row.sel{background:var(--accent-dim)}
+  .row .tw{width:14px; flex:0 0 14px; color:var(--faint); text-align:center; transition:transform .12s}
+  .row .tw.open{transform:rotate(90deg)}
+  .row .tw.leaf{visibility:hidden}
+  .row .lbl{flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .row .cnt{font-size:11px; color:var(--muted); background:var(--bg); border:1px solid var(--border);
+    padding:0 6px; border-radius:10px; flex:0 0 auto}
+  .kids{margin-left:12px; border-left:1px solid var(--border); padding-left:4px}
+  .hidden{display:none}
+
+  .badge{font-size:10px; padding:1px 7px; border-radius:10px; font-weight:600; letter-spacing:.3px; flex:0 0 auto}
+  .b-published{background:rgba(63,185,80,.16); color:var(--green)}
+  .b-draft{background:rgba(210,153,34,.16); color:var(--amber)}
+  .b-archived{background:rgba(110,118,129,.18); color:var(--gray)}
+  .b-workspace{background:rgba(163,113,247,.16); color:var(--purple)}
+
+  .lvl-tag{font-size:9.5px; color:var(--faint); border:1px solid var(--border); border-radius:4px; padding:0 4px; flex:0 0 auto}
+  .code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; color:var(--teal); font-size:12px}
+
+  .empty{color:var(--muted); padding:30px; text-align:center}
+  .sect-head{font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); padding:10px 10px 4px}
+
+  /* detail */
+  .crumbs{font-size:12px; color:var(--muted); margin-bottom:14px; display:flex; gap:6px; flex-wrap:wrap; align-items:center}
+  .crumbs .sep{color:var(--faint)}
+  .d-title{font-size:24px; font-weight:650; margin:0 0 6px; line-height:1.25}
+  .d-statement{font-size:16px; color:#cdd9e5; margin:0 0 20px; max-width:820px}
+  .d-meta{display:flex; gap:18px; flex-wrap:wrap; color:var(--muted); font-size:12px; margin-bottom:24px}
+  .d-meta .code{font-size:12px}
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:var(--radius);
+    padding:16px 18px; margin-bottom:18px; max-width:920px;
+  }
+  .panel h3{margin:0 0 12px; font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);
+    display:flex; align-items:center; gap:8px}
+  .panel h3 .n{color:var(--accent); background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:0 8px; font-size:12px}
+  .chips{display:flex; flex-wrap:wrap; gap:7px}
+  .chip{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 11px; border-radius:14px;
+    background:var(--bg); border:1px solid var(--border); font-size:12.5px; cursor:pointer; color:var(--text);
+  }
+  .chip:hover{border-color:var(--accent); color:#fff}
+  .chip .t{font-size:9.5px; color:var(--faint); text-transform:uppercase}
+
+  .kw-group{margin-bottom:14px}
+  .kw-group:last-child{margin-bottom:0}
+  .kw-group .gh{font-size:11px; color:var(--muted); margin-bottom:7px; font-weight:600; text-transform:uppercase; letter-spacing:.4px}
+
+  .jc-major{margin-bottom:14px}
+  .jc-major:last-child{margin-bottom:0}
+  .jc-major .mh{font-weight:600; margin-bottom:6px; color:#cdd9e5}
+  .jc-row{display:flex; gap:10px; align-items:baseline; padding:3px 0 3px 14px; border-left:2px solid var(--border); cursor:pointer}
+  .jc-row:hover{border-left-color:var(--accent)}
+  .jc-row .jn{color:var(--text)}
+  .jc-row.is-detailed{padding-left:28px}
+  .jc-row.is-broad{padding-left:22px}
+  .jc-row.is-minor{padding-left:16px}
+
+  .skill-list{display:flex; flex-direction:column; gap:2px}
+  .skill-item{
+    display:flex; align-items:baseline; gap:10px; padding:8px 12px; border-radius:8px; cursor:pointer;
+    border:1px solid transparent;
+  }
+  .skill-item:hover{background:var(--panel2); border-color:var(--border)}
+  .skill-item .si-name{font-weight:560}
+  .skill-item .si-stmt{color:var(--muted); font-size:12.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1}
+  mark{background:rgba(91,157,255,.3); color:#fff; border-radius:3px; padding:0 1px}
+
+  .res-head{padding:10px 12px; color:var(--muted); font-size:12px; display:flex; justify-content:space-between; align-items:center}
+  .desc-text{color:#cdd9e5; max-width:820px; margin:0 0 20px}
+  @media (max-width:760px){
+    #sidebar{position:absolute; z-index:5; height:100%; box-shadow:var(--shadow); max-width:85vw; flex-basis:320px}
+    #sidebar.mobile-hidden{display:none}
+    .stats{display:none}
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>WGU Skills Library</h1>
+    <span class="sub" id="metaSub">OSMT Competency Index</span>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+
+<div class="toolbar">
+  <button class="tab" id="menuBtn" style="display:none" onclick="App.toggleSidebar()">&#9776;</button>
+  <div class="search">
+    <span class="ico">&#128269;</span>
+    <input id="q" type="search" placeholder="Search skills, keywords, occupations…" autocomplete="off">
+    <button class="clr" id="clr" title="Clear">&times;</button>
+  </div>
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-view="collections">Collections</button>
+    <button class="tab" data-view="occupations">Occupations</button>
+    <button class="tab" data-view="keywords">Keywords &amp; Standards</button>
+  </div>
+</div>
+
+<main>
+  <aside id="sidebar"></aside>
+  <section id="detail"></section>
+</main>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+"use strict";
+window.App = (() => {
+  const DATA = JSON.parse(document.getElementById('data').textContent);
+  const $ = (s,el=document)=>el.querySelector(s);
+  const ce = (t,c)=>{const e=document.createElement(t); if(c)e.className=c; return e;};
+  const esc = s => (s||'').replace(/[&<>"]/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+  // ---- indexes ----
+  const skillById={}, collById={}, kwById={}, jcById={}, jcByCode={};
+  DATA.skills.forEach(s=>skillById[s.id]=s);
+  DATA.collections.forEach(c=>collById[c.id]=c);
+  DATA.keywords.forEach(k=>kwById[k.id]=k);
+  DATA.jobcodes.forEach(j=>{jcById[j.id]=j; jcByCode[j.c]=j;});
+
+  // keyword usage + grouping
+  const kwSkills={};               // kwId -> [skillId]
+  const kwByType={};               // type -> [kwId]
+  DATA.skills.forEach(s=>s.kws.forEach(k=>{(kwSkills[k]=kwSkills[k]||[]).push(s.id);}));
+  DATA.keywords.forEach(k=>{ if(kwSkills[k.id]) (kwByType[k.t]=kwByType[k.t]||[]).push(k.id); });
+  const KW_TYPE_ORDER=['Keyword','Standard','Alignment','Category','Certification','Employer','Author','Other'];
+
+  // jobcode usage (direct references)
+  const codeSkills={};             // code -> Set(skillId)
+  DATA.skills.forEach(s=>s.jcs.forEach(id=>{const j=jcById[id]; if(!j)return; (codeSkills[j.c]=codeSkills[j.c]||new Set()).add(s.id);}));
+
+  // uncategorized collection (skills with no collection)
+  const uncategorized = DATA.skills.filter(s=>!s.cols.length).map(s=>s.id);
+
+  // ---- SOC occupation tree ----
+  const socLevelName=['Major group','Minor group','Broad occupation','Detailed occupation'];
+  function ancestors(j){
+    const parts=j.c.split('-'); const head=parts[0], suf=parts[1]||'';
+    const out=[];
+    if(j.lvl>=1) out.push({code:`${head}-0000`, name:j.mj, lvl:0});
+    if(j.lvl>=2) out.push({code:`${head}-${suf[0]}000`, name:j.mn, lvl:1});
+    if(j.lvl>=3) out.push({code:`${head}-${suf.slice(0,3)}0`, name:j.br, lvl:2});
+    return out;
+  }
+  const socNodes={};
+  function ensureNode(code,name,lvl){
+    let n=socNodes[code];
+    if(!n){ n=socNodes[code]={code,name:name||code,lvl,children:new Set(),jc:jcByCode[code]||null}; }
+    else if((!n.name||n.name===code)&&name){ n.name=name; }
+    return n;
+  }
+  DATA.jobcodes.forEach(j=>{
+    ensureNode(j.c, j.n, j.lvl);
+    const ch=ancestors(j); let childCode=j.c;
+    for(let i=ch.length-1;i>=0;i--){ ensureNode(ch[i].code,ch[i].name,ch[i].lvl); socNodes[ch[i].code].children.add(childCode); childCode=ch[i].code; }
+  });
+  const socRoots=Object.values(socNodes).filter(n=>n.lvl===0).sort((a,b)=>a.code.localeCompare(b.code));
+  // total skills under a code (direct + descendants)
+  const codeTotal={};
+  function totalUnder(code){
+    if(codeTotal[code]!=null) return codeTotal[code];
+    const n=socNodes[code]; const set=new Set(codeSkills[code]?[...codeSkills[code]]:[]);
+    n.children.forEach(cc=>{ const sub=codeTotalSet(cc); sub.forEach(x=>set.add(x)); });
+    codeTotal[code]=set.size; codeTotalSets[code]=set; return set.size;
+  }
+  const codeTotalSets={};
+  function codeTotalSet(code){ if(codeTotalSets[code]) return codeTotalSets[code]; totalUnder(code); return codeTotalSets[code]; }
+  socRoots.forEach(r=>totalUnder(r.code));
+
+  // ---- search index ----
+  const searchIdx = DATA.skills.map(s=>{
+    let t = s.name+'  '+s.stmt;
+    s.kws.forEach(k=>{const kw=kwById[k]; if(kw) t+=' '+kw.v;});
+    s.jcs.forEach(id=>{const j=jcById[id]; if(j) t+=' '+j.c+' '+j.n;});
+    return {id:s.id, t:t.toLowerCase()};
+  });
+
+  // ---- state ----
+  const state={ view:'collections', sel:null, q:'', expanded:new Set() };
+
+  // ============ SIDEBAR ============
+  function renderSidebar(){
+    const sb=$('#sidebar'); sb.innerHTML='';
+    if(state.q.trim().length>=2){ renderSearchResults(sb); return; }
+    if(state.view==='collections') renderCollectionsTree(sb);
+    else if(state.view==='occupations') renderOccupationsTree(sb);
+    else renderKeywordsTree(sb);
+  }
+
+  function treeRow({key,label,count,badge,levelTag,leaf,selKey,code,onToggle,onClick,indentColorClass}){
+    const node=ce('div','node');
+    const row=ce('div','row'); if(state.sel && selKey===state.sel) row.classList.add('sel');
+    const tw=ce('span','tw'+(leaf?' leaf':'')+(state.expanded.has(key)?' open':''));
+    tw.textContent='▶';
+    const lbl=ce('span','lbl');
+    if(code){ const c=ce('span','code'); c.textContent=code+'  '; lbl.appendChild(c); }
+    lbl.appendChild(document.createTextNode(label));
+    row.appendChild(tw);
+    if(levelTag){ const lt=ce('span','lvl-tag'); lt.textContent=levelTag; row.appendChild(lt); }
+    row.appendChild(lbl);
+    if(badge){ const b=ce('span','badge b-'+badge); b.textContent=badge; row.appendChild(b); }
+    if(count!=null){ const c=ce('span','cnt'); c.textContent=count; row.appendChild(c); }
+    row.onclick=(e)=>{ if(onClick)onClick(); if(!leaf&&onToggle){ if(state.expanded.has(key))state.expanded.delete(key); else state.expanded.add(key); onToggle(); } };
+    node.appendChild(row);
+    return node;
+  }
+
+  function renderCollectionsTree(sb){
+    const head=ce('div','sect-head'); head.textContent='Collections'; sb.appendChild(head);
+    const list=[...DATA.collections].sort((a,b)=>a.name.localeCompare(b.name));
+    list.forEach(c=>sb.appendChild(collectionNode(c.id, c.name, c.skills, c.status)));
+    if(uncategorized.length){
+      const h2=ce('div','sect-head'); h2.textContent='Other'; sb.appendChild(h2);
+      sb.appendChild(collectionNode('uncat','Uncategorized', uncategorized, ''));
+    }
+  }
+  function collectionNode(id,name,skillIds,status){
+    const key='c'+id;
+    const node=treeRow({key, label:name, count:skillIds.length, badge:status||null,
+      selKey:'c'+id, leaf:false,
+      onClick:()=>select({type:'collection', id}),
+      onToggle:()=>renderSidebar()});
+    if(state.expanded.has(key)){
+      const kids=ce('div','kids');
+      [...skillIds].map(i=>skillById[i]).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name))
+        .forEach(s=>kids.appendChild(skillLeaf(s)));
+      node.appendChild(kids);
+    }
+    return node;
+  }
+  function skillLeaf(s){
+    return treeRow({key:'s'+s.id, label:s.name, leaf:true, selKey:'s'+s.id,
+      onClick:()=>select({type:'skill', id:s.id})});
+  }
+
+  function renderOccupationsTree(sb){
+    const head=ce('div','sect-head'); head.textContent='Occupations · BLS/SOC hierarchy'; sb.appendChild(head);
+    socRoots.forEach(r=>sb.appendChild(socNode(r)));
+  }
+  function socNode(n){
+    const key='j'+n.code; const hasKids=n.children.size>0;
+    const node=treeRow({key, label:n.name, code:n.code, count:codeTotal[n.code],
+      levelTag:['MAJ','MIN','BRD','DET'][n.lvl], selKey:'j'+n.code, leaf:!hasKids,
+      onClick:()=>select({type:'jobcode', code:n.code}),
+      onToggle:()=>renderSidebar()});
+    if(hasKids && state.expanded.has(key)){
+      const kids=ce('div','kids');
+      [...n.children].map(c=>socNodes[c]).sort((a,b)=>a.code.localeCompare(b.code)).forEach(c=>kids.appendChild(socNode(c)));
+      node.appendChild(kids);
+    }
+    return node;
+  }
+
+  function renderKeywordsTree(sb){
+    const head=ce('div','sect-head'); head.textContent='Keywords & Standards · by type'; sb.appendChild(head);
+    const types=Object.keys(kwByType).sort((a,b)=>{
+      const ia=KW_TYPE_ORDER.indexOf(a), ib=KW_TYPE_ORDER.indexOf(b);
+      return (ia<0?99:ia)-(ib<0?99:ib);
+    });
+    types.forEach(t=>{
+      const key='kt'+t; const ids=kwByType[t];
+      const node=treeRow({key, label:t, count:ids.length, leaf:false, selKey:null,
+        onToggle:()=>renderSidebar()});
+      if(state.expanded.has(key)){
+        const kids=ce('div','kids');
+        ids.map(i=>kwById[i]).sort((a,b)=>(kwSkills[b.id].length-kwSkills[a.id].length)||a.v.localeCompare(b.v))
+          .forEach(k=>{
+            kids.appendChild(treeRow({key:'k'+k.id, label:k.v||'(blank)', count:kwSkills[k.id].length,
+              leaf:true, selKey:'k'+k.id, onClick:()=>select({type:'keyword', id:k.id})}));
+          });
+        node.appendChild(kids);
+      }
+      sb.appendChild(node);
+    });
+  }
+
+  // ============ SEARCH ============
+  function renderSearchResults(sb){
+    const q=state.q.trim().toLowerCase();
+    const toks=q.split(/\s+/).filter(Boolean);
+    const hits=[];
+    for(const e of searchIdx){ if(toks.every(t=>e.t.includes(t))){ hits.push(e.id); if(hits.length>600)break; } }
+    const rh=ce('div','res-head');
+    rh.innerHTML=`<span>${hits.length}${hits.length>600?'+':''} matching skill${hits.length===1?'':'s'}</span>`;
+    sb.appendChild(rh);
+    if(!hits.length){ const e=ce('div','empty'); e.textContent='No skills match “'+esc(state.q)+'”.'; sb.appendChild(e); return; }
+    hits.map(i=>skillById[i]).sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>{
+      const node=treeRow({key:'s'+s.id, label:s.name, leaf:true, selKey:'s'+s.id,
+        onClick:()=>select({type:'skill', id:s.id})});
+      sb.appendChild(node);
+    });
+  }
+
+  // ============ DETAIL ============
+  function crumbs(items){
+    const c=ce('div','crumbs');
+    items.forEach((it,i)=>{
+      if(i){ const s=ce('span','sep'); s.textContent='›'; c.appendChild(s); }
+      if(it.onClick){ const a=ce('a'); a.href='javascript:void 0'; a.textContent=it.t; a.onclick=it.onClick; c.appendChild(a); }
+      else { const sp=ce('span'); sp.textContent=it.t; c.appendChild(sp); }
+    });
+    return c;
+  }
+
+  function renderDetail(){
+    const d=$('#detail'); d.innerHTML=''; d.scrollTop=0;
+    const sel=state.sel;
+    if(!sel){ d.appendChild(welcome()); return; }
+    if(sel[0]==='s') renderSkill(d, skillById[sel.slice(1)]);
+    else if(sel[0]==='c') renderCollection(d, sel.slice(1));
+    else if(sel[0]==='j') renderJobcode(d, sel.slice(1));
+    else if(sel[0]==='k') renderKeyword(d, +sel.slice(1));
+  }
+
+  function welcome(){
+    const w=ce('div');
+    w.appendChild(crumbs([{t:'WGU Skills Library'}]));
+    const h=ce('h2','d-title'); h.textContent='Browse the skills library'; w.appendChild(h);
+    const p=ce('p','d-statement');
+    p.textContent='Pick a tab above to explore by Collection, by Occupation (BLS/SOC code hierarchy), or by Keyword & Standard — or search across all '+DATA.meta.counts.skills+' skills. Select any item on the left to see its details and connections.';
+    w.appendChild(p);
+    const grid=ce('div','chips');
+    [['Collections',DATA.meta.counts.collections,'collections'],
+     ['Skills',DATA.meta.counts.skills,'collections'],
+     ['Occupations',DATA.meta.counts.jobcodes,'occupations'],
+     ['Keywords',DATA.meta.counts.keywords,'keywords']].forEach(([n,c,v])=>{
+      const chip=ce('span','chip'); chip.innerHTML='<b>'+c+'</b>&nbsp; '+n;
+      chip.onclick=()=>setView(v); grid.appendChild(chip);
+    });
+    w.appendChild(grid);
+    return w;
+  }
+
+  function renderSkill(d, s){
+    if(!s){ d.appendChild(welcome()); return; }
+    d.appendChild(crumbs([
+      {t:'Skills', onClick:()=>setView('collections')},
+      {t:s.name}
+    ]));
+    const h=ce('h1','d-title'); h.textContent=s.name; d.appendChild(h);
+    const st=ce('p','d-statement'); st.textContent=s.stmt||'(no statement)'; d.appendChild(st);
+
+    // collections
+    if(s.cols.length){
+      const p=panel('Part of collections', s.cols.length);
+      const chips=ce('div','chips');
+      s.cols.map(id=>collById[id]).filter(Boolean).forEach(c=>{
+        const chip=ce('span','chip'); chip.textContent=c.name;
+        chip.onclick=()=>{ setView('collections'); select({type:'collection', id:c.id}); };
+        chips.appendChild(chip);
+      });
+      p.appendChild(chips); d.appendChild(p);
+    }
+
+    // keywords grouped by type
+    if(s.kws.length){
+      const p=panel('Keywords & standards', s.kws.length);
+      const byType={};
+      s.kws.map(id=>kwById[id]).filter(Boolean).forEach(k=>{(byType[k.t]=byType[k.t]||[]).push(k);});
+      Object.keys(byType).sort((a,b)=>{const ia=KW_TYPE_ORDER.indexOf(a),ib=KW_TYPE_ORDER.indexOf(b);return (ia<0?99:ia)-(ib<0?99:ib);}).forEach(t=>{
+        const g=ce('div','kw-group');
+        const gh=ce('div','gh'); gh.textContent=t+' ('+byType[t].length+')'; g.appendChild(gh);
+        const chips=ce('div','chips');
+        byType[t].sort((a,b)=>a.v.localeCompare(b.v)).forEach(k=>{
+          const chip=ce('span','chip'); chip.textContent=k.v||'(blank)';
+          chip.onclick=()=>{ setView('keywords'); select({type:'keyword', id:k.id}); };
+          chips.appendChild(chip);
+        });
+        g.appendChild(chips); p.appendChild(g);
+      });
+      d.appendChild(p);
+    }
+
+    // job codes grouped by major
+    if(s.jcs.length){
+      const p=panel('Related occupations (BLS/SOC)', s.jcs.length);
+      const codes=s.jcs.map(id=>jcById[id]).filter(Boolean);
+      const byMajor={};
+      codes.forEach(j=>{ const mk=j.mj||j.n; (byMajor[mk]=byMajor[mk]||[]).push(j); });
+      Object.keys(byMajor).sort().forEach(mk=>{
+        const grp=ce('div','jc-major');
+        const mh=ce('div','mh'); mh.textContent=mk; grp.appendChild(mh);
+        byMajor[mk].sort((a,b)=>a.c.localeCompare(b.c)).forEach(j=>{
+          const r=ce('div','jc-row '+['is-major','is-minor','is-broad','is-detailed'][j.lvl]);
+          r.innerHTML='<span class="code">'+esc(j.c)+'</span> <span class="jn">'+esc(j.n)+'</span> <span class="lvl-tag">'+['MAJ','MIN','BRD','DET'][j.lvl]+'</span>';
+          r.onclick=()=>{ setView('occupations'); select({type:'jobcode', code:j.c}); };
+          grp.appendChild(r);
+        });
+        p.appendChild(grp);
+      });
+      d.appendChild(p);
+    }
+    setHash('s'+s.id);
+  }
+
+  function renderCollection(d, id){
+    const c = id==='uncat'
+      ? {name:'Uncategorized', desc:'Skills that are not assigned to any published collection.', status:'', skills:uncategorized}
+      : collById[id];
+    if(!c){ d.appendChild(welcome()); return; }
+    d.appendChild(crumbs([{t:'Collections', onClick:()=>setView('collections')},{t:c.name}]));
+    const h=ce('h1','d-title'); h.textContent=c.name;
+    if(c.status){ const b=ce('span','badge b-'+c.status); b.textContent=c.status; b.style.marginLeft='10px'; b.style.verticalAlign='middle'; h.appendChild(b); }
+    d.appendChild(h);
+    if(c.desc){ const p=ce('p','desc-text'); p.textContent=c.desc; d.appendChild(p); }
+    skillListPanel(d, c.skills, 'Skills in this collection');
+    setHash('c'+id);
+  }
+
+  function renderJobcode(d, code){
+    const n=socNodes[code]; if(!n){ d.appendChild(welcome()); return; }
+    const chain=[]; let cur=code;
+    while(cur){ chain.unshift(cur); const p=parentOf(cur); cur=p; }
+    const items=[{t:'Occupations', onClick:()=>setView('occupations')}];
+    chain.forEach((cc,i)=>{ const nn=socNodes[cc]; if(i===chain.length-1) items.push({t:nn.name}); else items.push({t:nn.name, onClick:()=>select({type:'jobcode', code:cc})}); });
+    d.appendChild(crumbs(items));
+    const h=ce('h1','d-title'); h.innerHTML='<span class="code" style="font-size:20px">'+esc(n.code)+'</span> '+esc(n.name); d.appendChild(h);
+    const meta=ce('div','d-meta');
+    meta.innerHTML='<span>'+socLevelName[n.lvl]+'</span><span>'+(n.children.size? n.children.size+' sub-occupation(s)':'')+'</span>';
+    d.appendChild(meta);
+    const direct=codeSkills[code]?[...codeSkills[code]]:[];
+    skillListPanel(d, direct, 'Skills mapped directly to this code');
+    if(n.children.size){
+      const all=[...codeTotalSet(code)];
+      if(all.length>direct.length) skillListPanel(d, all, 'All skills under this occupation (incl. sub-levels)');
+    }
+    setHash('j'+code);
+  }
+
+  function renderKeyword(d, id){
+    const k=kwById[id]; if(!k){ d.appendChild(welcome()); return; }
+    d.appendChild(crumbs([{t:'Keywords & standards', onClick:()=>setView('keywords')},{t:k.t},{t:k.v||'(blank)'}]));
+    const h=ce('h1','d-title'); h.textContent=k.v||'(blank)'; d.appendChild(h);
+    const meta=ce('div','d-meta'); meta.innerHTML='<span>Type: '+esc(k.t)+'</span>'; d.appendChild(meta);
+    skillListPanel(d, kwSkills[id]||[], 'Skills tagged with this');
+    setHash('k'+id);
+  }
+
+  function parentOf(code){
+    const parts=code.split('-'); const head=parts[0], suf=parts[1]||''; const lvl=socNodes[code].lvl;
+    if(lvl===0) return null;
+    if(lvl===1) return `${head}-0000`;
+    if(lvl===2) return `${head}-${suf[0]}000`;
+    return `${head}-${suf.slice(0,3)}0`;
+  }
+
+  function panel(title,count){
+    const p=ce('div','panel'); const h=ce('h3'); h.textContent=title;
+    if(count!=null){ const n=ce('span','n'); n.textContent=count; h.appendChild(n);} p.appendChild(h); return p;
+  }
+  function skillListPanel(d, skillIds, title){
+    const p=panel(title, skillIds.length);
+    if(!skillIds.length){ const e=ce('div'); e.style.color='var(--muted)'; e.textContent='None.'; p.appendChild(e); d.appendChild(p); return; }
+    const list=ce('div','skill-list');
+    skillIds.map(i=>skillById[i]).filter(Boolean).sort((a,b)=>a.name.localeCompare(b.name)).forEach(s=>{
+      const it=ce('div','skill-item');
+      it.innerHTML='<span class="si-name">'+esc(s.name)+'</span><span class="si-stmt">'+esc(s.stmt)+'</span>';
+      it.onclick=()=>select({type:'skill', id:s.id});
+      list.appendChild(it);
+    });
+    p.appendChild(list); d.appendChild(p);
+  }
+
+  // ============ selection / view / routing ============
+  function select(sel){
+    if(sel.type==='skill') state.sel='s'+sel.id;
+    else if(sel.type==='collection') state.sel='c'+sel.id;
+    else if(sel.type==='jobcode'){ state.sel='j'+sel.code; expandSocPath(sel.code); }
+    else if(sel.type==='keyword') state.sel='k'+sel.id;
+    renderSidebar(); renderDetail();
+    revealSelected();
+  }
+  function expandSocPath(code){ let c=parentOf(code); while(c){ state.expanded.add('j'+c); c=parentOf(c); } }
+  function revealSelected(){
+    requestAnimationFrame(()=>{ const el=$('#sidebar .row.sel'); if(el && el.scrollIntoView) el.scrollIntoView({block:'nearest'}); });
+  }
+
+  function setView(v){
+    if(state.view===v) return;
+    state.view=v; state.q=''; $('#q').value=''; $('#clr').style.display='none';
+    document.querySelectorAll('.tab[data-view]').forEach(t=>t.classList.toggle('active', t.dataset.view===v));
+    renderSidebar();
+  }
+
+  function setHash(h){ if(location.hash.slice(1)!==h){ history.replaceState(null,'','#'+h); } }
+  function fromHash(){
+    const h=location.hash.slice(1); if(!h) return false;
+    const t=h[0]; const rest=h.slice(1);
+    if(t==='s'&&skillById[rest]){ select({type:'skill',id:rest}); return true; }
+    if(t==='c'&&(rest==='uncat'||collById[rest])){ setView('collections'); select({type:'collection',id:rest}); return true; }
+    if(t==='j'&&socNodes[rest]){ setView('occupations'); select({type:'jobcode',code:rest}); return true; }
+    if(t==='k'&&kwById[+rest]){ setView('keywords'); select({type:'keyword',id:+rest}); return true; }
+    return false;
+  }
+
+  function toggleSidebar(){ $('#sidebar').classList.toggle('mobile-hidden'); }
+
+  // ============ init ============
+  function init(){
+    // stats
+    const stats=$('#stats'); const c=DATA.meta.counts;
+    [['Collections',c.collections],['Skills',c.skills],['Keywords',c.keywords],['Occupations',c.jobcodes]]
+      .forEach(([n,v])=>{ const s=ce('div','stat'); s.innerHTML='<b>'+v+'</b><span>'+n+'</span>'; stats.appendChild(s); });
+    $('#metaSub').textContent = DATA.meta.source+' · generated '+DATA.meta.generated;
+
+    // tabs
+    document.querySelectorAll('.tab[data-view]').forEach(t=>t.onclick=()=>setView(t.dataset.view));
+
+    // search
+    const q=$('#q'), clr=$('#clr'); let tmr=null;
+    q.addEventListener('input',()=>{ clr.style.display=q.value?'block':'none';
+      clearTimeout(tmr); tmr=setTimeout(()=>{ state.q=q.value; renderSidebar(); }, 120); });
+    clr.onclick=()=>{ q.value=''; state.q=''; clr.style.display='none'; renderSidebar(); q.focus(); };
+    q.addEventListener('keydown',e=>{ if(e.key==='Escape'){ q.value=''; state.q=''; clr.style.display='none'; renderSidebar(); } });
+
+    // responsive menu button
+    const mq=window.matchMedia('(max-width:760px)');
+    const applyMq=()=>{ $('#menuBtn').style.display=mq.matches?'block':'none'; };
+    mq.addEventListener('change',applyMq); applyMq();
+
+    window.addEventListener('hashchange',()=>fromHash());
+
+    renderSidebar();
+    if(!fromHash()) renderDetail();
+  }
+
+  init();
+  return { toggleSidebar, setView };
+})();
+</script>
+</body>
+</html>
